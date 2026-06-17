@@ -1,0 +1,77 @@
+clear; clc;
+
+mesh = read_comsol_mphtxt("mesh_comsol.mphtxt");
+
+% ---------- 验证分界线上节点重合情况 ----------
+% 设置容差（根据网格尺寸调整，这里假设模型尺寸约为几米）
+tol_xy = 1e-4;          % 坐标重合容差
+x_boundary = 0;         % 分界线 x 坐标
+
+% 获取节点和单元信息
+nodes = mesh.nodes;
+elems = mesh.elems;
+dom = mesh.dom;
+
+% 1. 区分左右材料单元（dom=1 右，dom=2 左，按你之前的设置）
+left_elems = elems(dom == 2, :);
+right_elems = elems(dom == 1, :);
+
+% 2. 提取左右区域各自包含的节点编号
+left_nodes = unique(left_elems(:));
+right_nodes = unique(right_elems(:));
+
+% 3. 在分界线附近筛选节点（只关注 x≈0 的节点）
+left_near = nodes(left_nodes, 1) > x_boundary - tol_xy & ...
+            nodes(left_nodes, 1) < x_boundary + tol_xy;
+right_near = nodes(right_nodes, 1) > x_boundary - tol_xy & ...
+             nodes(right_nodes, 1) < x_boundary + tol_xy;
+
+left_boundary_ids = left_nodes(left_near);
+right_boundary_ids = right_nodes(right_near);
+
+% 获取坐标
+left_xyz = nodes(left_boundary_ids, :);
+right_xyz = nodes(right_boundary_ids, :);
+
+% 4. 计算两侧节点间的最小距离矩阵
+dist_matrix = pdist2(left_xyz, right_xyz);
+[min_dists, min_idx] = min(dist_matrix, [], 2);
+
+% 找出距离 < tol_xy 的配对（有可能重合）
+coincident_pairs = find(min_dists < tol_xy);
+if isempty(coincident_pairs)
+    fprintf('在分界线 x=%g 处，未找到距离小于 %g 的左右节点对。\n', x_boundary, tol_xy);
+    fprintf('说明两侧网格在分界线上可能确实存在缝隙（即节点不重合）。\n');
+else
+    fprintf('在分界线 x=%g 处，发现 %d 对距离极小的节点：\n', x_boundary, length(coincident_pairs));
+    for k = 1:min(5, length(coincident_pairs))
+        lid = left_boundary_ids(coincident_pairs(k));
+        rid = right_boundary_ids(min_idx(coincident_pairs(k)));
+        fprintf('  左节点 %d (%.6f, %.6f) <-> 右节点 %d (%.6f, %.6f) 距离=%.2e\n', ...
+            lid, nodes(lid,1), nodes(lid,2), ...
+            rid, nodes(rid,1), nodes(rid,2), min_dists(coincident_pairs(k)));
+    end
+    if length(coincident_pairs) > 5
+        fprintf('  ... 共 %d 对\n', length(coincident_pairs));
+    end
+    fprintf('说明两侧节点在分界线处可能共享位置（编号不同），需要合并。\n');
+end
+
+% 5. 可视化分界线附近的节点
+figure;
+plot(nodes(left_boundary_ids,1), nodes(left_boundary_ids,2), 'bo', 'DisplayName', '左域节点');
+hold on;
+plot(nodes(right_boundary_ids,1), nodes(right_boundary_ids,2), 'rx', 'DisplayName', '右域节点');
+xline(x_boundary, 'k--', 'LineWidth',1.5);
+xlabel('x'); ylabel('y');
+title(sprintf('分界线 x=%g 附近的节点分布', x_boundary));
+legend;
+axis equal;
+grid on;
+hold off;
+
+fprintf("end");
+
+function dist_matrix = pdist2(left_xyz, right_xyz)
+    for [lx,ly,lz]
+end

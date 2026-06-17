@@ -1,0 +1,14 @@
+Left boundary averages:
+sxx: -9.732304e+00
+syy: 1.302373e+01
+sxy: -4.731130e+01
+mises: 4.181154e+02
+sigma1: 1.928965e+02
+sigma2: -1.896051e+02
+Right boundary averages:
+sxx: -1.359120e+01
+syy: 1.264983e+01
+sxy: 4.528788e+01
+mises: 4.170901e+02
+sigma1: 1.910006e+02
+sigma2: -1.919419e+02
